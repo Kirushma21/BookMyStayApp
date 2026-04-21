@@ -1,84 +1,71 @@
+import java.util.HashMap;
+import java.util.Map;
+
 /**
- * UseCase2RoomInitialization
+ * BookMyStayApp
  *
- * This class demonstrates basic room modeling using
- * abstraction, inheritance, and static availability.
+ * Use Case 3: Centralized Room Inventory Management
+ * Demonstrates use of HashMap for managing room availability.
  *
  * @author YourName
- * @version 2.0
+ * @version 3.0
  */
 
-// Abstract class
-abstract class Room {
-    String roomType;
-    int beds;
-    double price;
+// Inventory Class
+class RoomInventory {
 
-    public Room(String roomType, int beds, double price) {
-        this.roomType = roomType;
-        this.beds = beds;
-        this.price = price;
+    private HashMap<String, Integer> inventory;
+
+    // Constructor
+    public RoomInventory() {
+        inventory = new HashMap<>();
+
+        // Initialize room availability
+        inventory.put("Single Room", 5);
+        inventory.put("Double Room", 3);
+        inventory.put("Suite Room", 2);
     }
 
-    // Method to display room details
-    public void displayRoomDetails() {
-        System.out.println("Room Type: " + roomType);
-        System.out.println("Beds: " + beds);
-        System.out.println("Price: $" + price);
+    // Get availability
+    public int getAvailability(String roomType) {
+        return inventory.getOrDefault(roomType, 0);
     }
-}
 
-// Single Room
-class SingleRoom extends Room {
-    public SingleRoom() {
-        super("Single Room", 1, 100.0);
+    // Update availability
+    public void updateAvailability(String roomType, int count) {
+        inventory.put(roomType, count);
     }
-}
 
-// Double Room
-class DoubleRoom extends Room {
-    public DoubleRoom() {
-        super("Double Room", 2, 180.0);
-    }
-}
-
-// Suite Room
-class SuiteRoom extends Room {
-    public SuiteRoom() {
-        super("Suite Room", 3, 300.0);
+    // Display all inventory
+    public void displayInventory() {
+        System.out.println("---- Room Inventory ----");
+        for (Map.Entry<String, Integer> entry : inventory.entrySet()) {
+            System.out.println(entry.getKey() + " : " + entry.getValue());
+        }
     }
 }
 
-// Main class
+// Main Class
 public class BookMyStayApp {
 
     public static void main(String[] args) {
 
         System.out.println("Welcome to Book My Stay Application");
-        System.out.println("Hotel Booking System v2.0\n");
+        System.out.println("Hotel Booking System v3.0\n");
 
-        // Create room objects (Polymorphism)
-        Room single = new SingleRoom();
-        Room doubleRoom = new DoubleRoom();
-        Room suite = new SuiteRoom();
+        // Initialize inventory
+        RoomInventory inventory = new RoomInventory();
 
-        // Static availability
-        int singleAvailable = 5;
-        int doubleAvailable = 3;
-        int suiteAvailable = 2;
+        // Display inventory
+        inventory.displayInventory();
 
-        // Display details
-        System.out.println("---- Room Details ----\n");
+        // Example update
+        System.out.println("\nUpdating Single Room availability...");
+        inventory.updateAvailability("Single Room", 4);
 
-        single.displayRoomDetails();
-        System.out.println("Available: " + singleAvailable + "\n");
+        // Display updated inventory
+        inventory.displayInventory();
 
-        doubleRoom.displayRoomDetails();
-        System.out.println("Available: " + doubleAvailable + "\n");
-
-        suite.displayRoomDetails();
-        System.out.println("Available: " + suiteAvailable + "\n");
-
-        System.out.println("Application Finished.");
+        System.out.println("\nApplication Finished.");
     }
 }
