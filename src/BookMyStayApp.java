@@ -3,27 +3,28 @@ import java.util.*;
 /**
  * BookMyStayApp
  *
- * Use Case 8: Booking History & Reporting
- * Demonstrates storing confirmed bookings and generating reports.
+ * Use Case 9: Error Handling & Validation
+ * Demonstrates validation, custom exceptions, and safe system behavior.
  *
  * @author YourName
- * @version 8.0
+ * @version 9.0
  */
+
+// -------- Custom Exception --------
+class InvalidBookingException extends Exception {
+    public InvalidBookingException(String message) {
+        super(message);
+    }
+}
 
 // -------- Reservation --------
 class Reservation {
-    private String reservationId;
     private String guestName;
     private String roomType;
 
-    public Reservation(String reservationId, String guestName, String roomType) {
-        this.reservationId = reservationId;
+    public Reservation(String guestName, String roomType) {
         this.guestName = guestName;
         this.roomType = roomType;
-    }
-
-    public String getReservationId() {
-        return reservationId;
     }
 
     public String getGuestName() {
@@ -33,64 +34,85 @@ class Reservation {
     public String getRoomType() {
         return roomType;
     }
+}
 
-    public void display() {
-        System.out.println("ID: " + reservationId +
-                " | Guest: " + guestName +
-                " | Room: " + roomType);
+// -------- Inventory --------
+class RoomInventory {
+    private Map<String, Integer> inventory = new HashMap<>();
+
+    public RoomInventory() {
+        inventory.put("Single Room", 2);
+        inventory.put("Double Room", 1);
+        inventory.put("Suite Room", 0); // No availability
+    }
+
+    public int getAvailability(String type) {
+        return inventory.getOrDefault(type, -1);
+    }
+
+    public void reduceAvailability(String type) throws InvalidBookingException {
+        int current = getAvailability(type);
+
+        if (current <= 0) {
+            throw new InvalidBookingException("No rooms available for " + type);
+        }
+
+        inventory.put(type, current - 1);
     }
 }
 
-// -------- Booking History --------
-class BookingHistory {
+// -------- Validator --------
+class BookingValidator {
 
-    private List<Reservation> history = new ArrayList<>();
+    private static final List<String> VALID_ROOM_TYPES =
+            Arrays.asList("Single Room", "Double Room", "Suite Room");
 
-    // Add confirmed booking
-    public void addReservation(Reservation r) {
-        history.add(r);
-    }
+    public static void validate(Reservation r, RoomInventory inventory)
+            throws InvalidBookingException {
 
-    // Get all bookings
-    public List<Reservation> getAllReservations() {
-        return history;
+        // Validate guest name
+        if (r.getGuestName() == null || r.getGuestName().trim().isEmpty()) {
+            throw new InvalidBookingException("Guest name cannot be empty");
+        }
+
+        // Validate room type
+        if (!VALID_ROOM_TYPES.contains(r.getRoomType())) {
+            throw new InvalidBookingException("Invalid room type: " + r.getRoomType());
+        }
+
+        // Validate availability
+        if (inventory.getAvailability(r.getRoomType()) <= 0) {
+            throw new InvalidBookingException("Room not available: " + r.getRoomType());
+        }
     }
 }
 
-// -------- Report Service --------
-class BookingReportService {
+// -------- Booking Service --------
+class BookingService {
 
-    // Display all bookings
-    public void showAllBookings(List<Reservation> list) {
-        System.out.println("\n---- Booking History ----");
+    private RoomInventory inventory;
 
-        if (list.isEmpty()) {
-            System.out.println("No bookings found.");
-            return;
-        }
-
-        for (Reservation r : list) {
-            r.display();
-        }
+    public BookingService(RoomInventory inventory) {
+        this.inventory = inventory;
     }
 
-    // Summary report
-    public void generateSummary(List<Reservation> list) {
+    public void processBooking(Reservation r) {
 
-        System.out.println("\n---- Booking Summary ----");
+        try {
+            // Validate first (fail-fast)
+            BookingValidator.validate(r, inventory);
 
-        Map<String, Integer> countMap = new HashMap<>();
+            // Allocate room
+            inventory.reduceAvailability(r.getRoomType());
 
-        for (Reservation r : list) {
-            countMap.put(r.getRoomType(),
-                    countMap.getOrDefault(r.getRoomType(), 0) + 1);
+            System.out.println("Booking SUCCESS for " + r.getGuestName() +
+                    " (" + r.getRoomType() + ")");
+
+        } catch (InvalidBookingException e) {
+            // Graceful error handling
+            System.out.println("Booking FAILED for " + r.getGuestName() +
+                    ": " + e.getMessage());
         }
-
-        for (Map.Entry<String, Integer> e : countMap.entrySet()) {
-            System.out.println(e.getKey() + " Bookings: " + e.getValue());
-        }
-
-        System.out.println("Total Bookings: " + list.size());
     }
 }
 
@@ -100,23 +122,23 @@ public class BookMyStayApp {
     public static void main(String[] args) {
 
         System.out.println("Welcome to Book My Stay Application");
-        System.out.println("Hotel Booking System v8.0\n");
+        System.out.println("Hotel Booking System v9.0\n");
 
-        BookingHistory history = new BookingHistory();
-        BookingReportService report = new BookingReportService();
+        RoomInventory inventory = new RoomInventory();
+        BookingService service = new BookingService(inventory);
 
-        // Simulate confirmed bookings (from UC6)
-        history.addReservation(new Reservation("RES101", "Alice", "Single Room"));
-        history.addReservation(new Reservation("RES102", "Bob", "Double Room"));
-        history.addReservation(new Reservation("RES103", "Charlie", "Single Room"));
-        history.addReservation(new Reservation("RES104", "David", "Suite Room"));
+        // Valid booking
+        service.processBooking(new Reservation("Alice", "Single Room"));
 
-        // Show history
-        report.showAllBookings(history.getAllReservations());
+        // Invalid room type
+        service.processBooking(new Reservation("Bob", "Luxury Room"));
 
-        // Generate report
-        report.generateSummary(history.getAllReservations());
+        // No availability
+        service.processBooking(new Reservation("Charlie", "Suite Room"));
 
-        System.out.println("\nReporting completed. Data remains unchanged.");
+        // Empty name
+        service.processBooking(new Reservation("", "Double Room"));
+
+        System.out.println("\nSystem continues running safely after errors.");
     }
 }
