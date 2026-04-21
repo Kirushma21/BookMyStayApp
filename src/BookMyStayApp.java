@@ -1,17 +1,16 @@
-import java.util.LinkedList;
-import java.util.Queue;
+import java.util.*;
 
 /**
  * BookMyStayApp
  *
- * Use Case 5: Booking Request (First-Come-First-Served)
- * Demonstrates Queue (FIFO) for handling booking requests.
+ * Use Case 6: Reservation Confirmation & Room Allocation
+ * Demonstrates FIFO processing + unique room allocation + inventory update.
  *
  * @author YourName
- * @version 5.0
+ * @version 6.0
  */
 
-// Reservation class (represents a booking request)
+// -------- Reservation --------
 class Reservation {
     private String guestName;
     private String roomType;
@@ -28,60 +27,124 @@ class Reservation {
     public String getRoomType() {
         return roomType;
     }
-
-    public void display() {
-        System.out.println("Guest: " + guestName + " | Room: " + roomType);
-    }
 }
 
-// Booking Queue class
+// -------- Booking Queue (FIFO) --------
 class BookingQueue {
-    private Queue<Reservation> queue;
+    private Queue<Reservation> queue = new LinkedList<>();
 
-    public BookingQueue() {
-        queue = new LinkedList<>();
+    public void addRequest(Reservation r) {
+        queue.add(r);
     }
 
-    // Add request (enqueue)
-    public void addRequest(Reservation reservation) {
-        queue.add(reservation);
-        System.out.println("Added booking request for " + reservation.getGuestName());
+    public Reservation getNextRequest() {
+        return queue.poll(); // FIFO
     }
 
-    // Display all requests
-    public void displayQueue() {
-        System.out.println("\n---- Booking Request Queue ----");
+    public boolean isEmpty() {
+        return queue.isEmpty();
+    }
+}
 
-        if (queue.isEmpty()) {
-            System.out.println("No booking requests.");
-            return;
-        }
+// -------- Inventory --------
+class RoomInventory {
+    private Map<String, Integer> inventory = new HashMap<>();
 
-        for (Reservation r : queue) {
-            r.display();
+    public RoomInventory() {
+        inventory.put("Single Room", 2);
+        inventory.put("Double Room", 1);
+        inventory.put("Suite Room", 1);
+    }
+
+    public int getAvailability(String type) {
+        return inventory.getOrDefault(type, 0);
+    }
+
+    public void reduceAvailability(String type) {
+        inventory.put(type, inventory.get(type) - 1);
+    }
+
+    public void displayInventory() {
+        System.out.println("\nUpdated Inventory:");
+        for (Map.Entry<String, Integer> e : inventory.entrySet()) {
+            System.out.println(e.getKey() + " : " + e.getValue());
         }
     }
 }
 
-// Main Class
+// -------- Booking Service --------
+class BookingService {
+
+    private Set<String> allocatedRoomIds = new HashSet<>();
+    private Map<String, Set<String>> roomAllocations = new HashMap<>();
+
+    // Generate unique room ID
+    private String generateRoomId(String roomType, int number) {
+        return roomType.substring(0, 2).toUpperCase() + number;
+    }
+
+    public void processBookings(BookingQueue queue, RoomInventory inventory) {
+
+        int counter = 1;
+
+        while (!queue.isEmpty()) {
+
+            Reservation req = queue.getNextRequest();
+            String type = req.getRoomType();
+
+            System.out.println("\nProcessing request for " + req.getGuestName());
+
+            if (inventory.getAvailability(type) > 0) {
+
+                String roomId;
+
+                // Ensure unique room ID
+                do {
+                    roomId = generateRoomId(type, counter++);
+                } while (allocatedRoomIds.contains(roomId));
+
+                allocatedRoomIds.add(roomId);
+
+                // Map room type → allocated IDs
+                roomAllocations.putIfAbsent(type, new HashSet<>());
+                roomAllocations.get(type).add(roomId);
+
+                // Reduce inventory
+                inventory.reduceAvailability(type);
+
+                System.out.println("Booking CONFIRMED for " + req.getGuestName());
+                System.out.println("Room Type: " + type);
+                System.out.println("Allocated Room ID: " + roomId);
+
+            } else {
+                System.out.println("Booking FAILED for " + req.getGuestName() + " (No availability)");
+            }
+        }
+    }
+}
+
+// -------- Main Class --------
 public class BookMyStayApp {
 
     public static void main(String[] args) {
 
         System.out.println("Welcome to Book My Stay Application");
-        System.out.println("Hotel Booking System v5.0\n");
+        System.out.println("Hotel Booking System v6.0\n");
 
-        BookingQueue bookingQueue = new BookingQueue();
+        BookingQueue queue = new BookingQueue();
+        RoomInventory inventory = new RoomInventory();
+        BookingService service = new BookingService();
 
-        // Add booking requests (FIFO order)
-        bookingQueue.addRequest(new Reservation("Alice", "Single Room"));
-        bookingQueue.addRequest(new Reservation("Bob", "Double Room"));
-        bookingQueue.addRequest(new Reservation("Charlie", "Suite Room"));
+        // Add booking requests
+        queue.addRequest(new Reservation("Alice", "Single Room"));
+        queue.addRequest(new Reservation("Bob", "Single Room"));
+        queue.addRequest(new Reservation("Charlie", "Single Room")); // should fail
+        queue.addRequest(new Reservation("David", "Suite Room"));
 
-        // Display queue (order preserved)
-        bookingQueue.displayQueue();
+        // Process bookings
+        service.processBookings(queue, inventory);
 
-        System.out.println("\nAll requests stored in FIFO order.");
-        System.out.println("No rooms allocated yet.");
+        // Show updated inventory
+        inventory.displayInventory();
     }
 }
